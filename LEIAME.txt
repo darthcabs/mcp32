@@ -1,0 +1,11 @@
+mcp32 - MCP server for Claude Code, written in VB6
+
+One-time setup inside Windows 2000:
+ 1. Open mcp32.vbp in VB6 (from the share, e.g. Z:\mcp32\mcp32.vbp).
+ 2. File > Make mcp32.exe... > OK  (saves it next to the .vbp).
+ 3. Run mcp32.exe. The window should say "Listening on http://...:8765/mcp".
+ 4. Optional: put a shortcut to mcp32.exe in
+    Iniciar > Programas > Inicializar so it starts with Windows.
+
+From then on Claude Code on the host talks to it at
+http://192.168.122.161:8765/mcp

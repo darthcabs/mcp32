@@ -1,0 +1,9 @@
+# Windows-side files keep their exact bytes: VB6 and the Windows tools expect
+# CRLF line endings, so git must never convert them.
+*.bas -text
+*.frm -text
+*.vbp -text
+*.vbs -text
+*.cmd -text
+*.reg -text
+*.txt -text

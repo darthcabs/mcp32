@@ -1,0 +1,9 @@
+# Build output
+*.exe
+# The Winsock control belongs to Microsoft: copy it from a VB6 installation
+*.ocx
+*.OCX
+# Screenshots taken by the screenshot tool
+*.bmp
+# VB6 IDE state
+*.vbw

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Drive a Windows VM (2000, XP, 11) through mcp32, the VB6 MCP server running inside it.
+# W2K_MCP_URL picks the VM (default: the Windows 2000 one).
+#   w2k call TOOL [JSON-ARGS]     raw tool call, prints the text result
+#   w2k exec 'COMMAND'            cmd.exe /c COMMAND, prints exit code + output
+#   w2k shot [OUT.png]            screenshot -> PNG (default /tmp/w2k-shot.png)
+#   w2k build DIR [PROJECT.vbp]   compile ~/win2k-share/DIR in a C:\TEMP copy (so an open IDE doesn't lock it)
+#   w2k swap                      replace the running mcp32.exe with the build from `w2k build mcp32`
+set -euo pipefail
+URL=${W2K_MCP_URL:-http://192.168.122.161:8765/mcp}
+SHARE=$HOME/win2k-share
+VB6='C:\Arquivos de programas\Microsoft Visual Studio\VB98\VB6.EXE'
+
+call() { # tool json-args [timeout]
+    local body
+    body=$(python3 -c 'import json,sys; print(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":sys.argv[1],"arguments":json.loads(sys.argv[2])}}))' "$1" "${2:-{\}}")
+    curl -sS -m "${3:-130}" -H 'Content-Type: application/json' "$URL" -d "$body" |
+        python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["result"]["content"][0]["text"] if "result" in r else r)'
+}
+exec_() { call exec "$(python3 -c 'import json,sys; print(json.dumps({"command":sys.argv[1],"timeout_ms":int(sys.argv[2])}))' "$1" "${2:-120000}")" $(( ${2:-120000} / 1000 + 10 )); }
+
+case "${1:-}" in
+    call) call "$2" "${3:-{\}}" ;;
+    exec) exec_ "$2" "${3:-120000}" ;;
+    shot)
+        out=${2:-/tmp/w2k-shot.png}
+        call screenshot '{"path":"Z:\\mcp32\\shot.bmp"}' >/dev/null
+        magick "$SHARE/mcp32/shot.bmp" "$out" && echo "$out" ;;
+    build)
+        dir=$2; vbp=${3:-$(cd "$SHARE/$dir" && ls *.vbp | head -1)}
+        win="C:\\TEMP\\build\\$dir"
+        exec_ "(if exist $win rd /s /q $win) & mkdir $win & xcopy /e /y /q Z:\\$dir\\*.* $win\\" >/dev/null
+        exec_ "\"$VB6\" /make $win\\$vbp /out $win\\build.log" >/dev/null
+        exec_ "type $win\\build.log" | tail -n +2 ;;
+    swap)
+        # Replace the EXE from Linux (a Windows-side copy fails while another VM runs it from the share),
+        # then let a helper restart it once the running one has quit.
+        exec_ "copy /y C:\\TEMP\\build\\mcp32\\mcp32.exe Z:\\mcp32\\mcp32.new" >/dev/null
+        mv -f "$SHARE/mcp32/mcp32.new" "$SHARE/mcp32/mcp32.exe" && chmod +x "$SHARE/mcp32/mcp32.exe"
+        exec_ "copy /y Z:\\mcp32\\swap.vbs C:\\TEMP\\swap.vbs" >/dev/null
+        call start '{"command":"wscript C:\\TEMP\\swap.vbs Z:\\mcp32\\mcp32.exe"}'
+        call quit '{}' 2>/dev/null || true
+        for _ in $(seq 30); do sleep 1; call windows '{}' >/dev/null 2>&1 && { echo "mcp32 is back"; exit 0; }; done
+        echo "mcp32 did not come back" >&2; exit 1 ;;
+    *) sed -n '2,9p' "$0"; exit 1 ;;
+esac
