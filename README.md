@@ -7,7 +7,7 @@ programs, click, type, and take screenshots.
 
 It was built to let Claude Code develop and test VB6 programs inside old
 Windows virtual machines, such as
-[ccdesk32](https://github.com/darthcabs/ccdesk/tree/ccdesk32).
+[ccdesk32](https://github.com/darthcabs/ccdesk32).
 
 > [!WARNING]
 > mcp32 runs **any command it receives, with no authentication**. Only run it
